@@ -1,0 +1,108 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-9411-can-chamber
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.canchamberassociationcompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-9411-can-chamber")
+  (:iri-base "https://itonami.cloud/ns/can-chamber-association-compliance#")
+
+  (class :can-chamber-association-compliance/ChamberRule
+    (:extends [:kotoba/Resource])
+    (:implements [:can-chamber-association-compliance/DomainGovernedArtifact])
+    (:primary-key :can-chamber-association-compliance/entityId)
+    (:required [:can-chamber-association-compliance/entityId :can-chamber-association-compliance/ruleCode :can-chamber-association-compliance/ruleTitle :can-chamber-association-compliance/ruleBody :can-chamber-association-compliance/effectiveDate :can-chamber-association-compliance/revisionCount :can-chamber-association-compliance/isEnforceable])
+    (:invariant "A ChamberRule must have at least one RuleRevision with approvedByBoard=true before isEnforceable can be set to true.")
+    (:meaning "Ensures every chamber rule has at least one active revision and tracks enforceability state transitions."))
+
+  (class :can-chamber-association-compliance/MemberOrganization
+    (:extends [:kotoba/Resource])
+    (:implements [:can-chamber-association-compliance/DomainGovernedArtifact])
+    (:primary-key :can-chamber-association-compliance/entityId)
+    (:required [:can-chamber-association-compliance/entityId :can-chamber-association-compliance/memberId :can-chamber-association-compliance/orgName :can-chamber-association-compliance/membershipTier :can-chamber-association-compliance/joinedDate :can-chamber-association-compliance/annualDues :can-chamber-association-compliance/isActive])
+    (:invariant "A MemberOrganization with isActive=false must have zero unresolved ComplianceEvents linked to it.")
+    (:meaning "Tracks whether a member organization maintains good standing based on active membership and unresolved compliance events."))
+
+  (class :can-chamber-association-compliance/ComplianceEvent
+    (:extends [:kotoba/Resource])
+    (:implements [:can-chamber-association-compliance/DomainGovernedArtifact])
+    (:primary-key :can-chamber-association-compliance/entityId)
+    (:required [:can-chamber-association-compliance/entityId :can-chamber-association-compliance/eventId :can-chamber-association-compliance/eventDate :can-chamber-association-compliance/eventDescription :can-chamber-association-compliance/severityLevel :can-chamber-association-compliance/isResolved])
+    (:invariant "An EnforcementAction with actionType='expulsion' must be preceded by at least one prior EnforcementAction with actionType='suspension' for t")
+    (:meaning "Governs the progression from warning to fine to suspension based on severity and recurrence of compliance events."))
+
+  (class :can-chamber-association-compliance/RuleRevision
+    (:extends [:kotoba/Resource])
+    (:implements [:can-chamber-association-compliance/DomainGovernedArtifact])
+    (:primary-key :can-chamber-association-compliance/entityId)
+    (:required [:can-chamber-association-compliance/entityId :can-chamber-association-compliance/revisionId :can-chamber-association-compliance/revisionDate :can-chamber-association-compliance/changeSummary :can-chamber-association-compliance/rationale :can-chamber-association-compliance/approvedByBoard])
+    (:invariant "Every RuleRevision must have a revisionDate strictly after the effectiveDate of its parent ChamberRule.")
+    (:meaning "Maintains an immutable audit ledger of all rule revisions to ensure regulatory transparency under ISIC 9411."))
+
+  (class :can-chamber-association-compliance/EnforcementAction
+    (:extends [:kotoba/Resource])
+    (:implements [:can-chamber-association-compliance/DomainGovernedArtifact])
+    (:primary-key :can-chamber-association-compliance/entityId)
+    (:required [:can-chamber-association-compliance/entityId :can-chamber-association-compliance/actionId :can-chamber-association-compliance/actionDate :can-chamber-association-compliance/actionType :can-chamber-association-compliance/penaltyAmount :can-chamber-association-compliance/isAppealable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An enforcement measure taken against a member organization for rule non-compliance."))
+
+  (relation :can-chamber-association-compliance/memberSubjectToRule
+    (:from :can-chamber-association-compliance/MemberOrganization)
+    (:to :can-chamber-association-compliance/ChamberRule)
+    (:foreign-key :can-chamber-association-compliance/entityId))
+
+  (relation :can-chamber-association-compliance/complianceEventReferencesRule
+    (:from :can-chamber-association-compliance/ComplianceEvent)
+    (:to :can-chamber-association-compliance/ChamberRule)
+    (:foreign-key :can-chamber-association-compliance/entityId))
+
+  (relation :can-chamber-association-compliance/complianceEventInvolvesMember
+    (:from :can-chamber-association-compliance/ComplianceEvent)
+    (:to :can-chamber-association-compliance/MemberOrganization)
+    (:foreign-key :can-chamber-association-compliance/entityId))
+
+  (relation :can-chamber-association-compliance/enforcementActionFollowsEvent
+    (:from :can-chamber-association-compliance/EnforcementAction)
+    (:to :can-chamber-association-compliance/ComplianceEvent)
+    (:foreign-key :can-chamber-association-compliance/entityId))
+
+  (relation :can-chamber-association-compliance/ruleRevisionAmendsRule
+    (:from :can-chamber-association-compliance/RuleRevision)
+    (:to :can-chamber-association-compliance/ChamberRule)
+    (:foreign-key :can-chamber-association-compliance/entityId))
+
+  (action :can-chamber-association-compliance/register-new-member-organization
+    (:target :can-chamber-association-compliance/MemberOrganization)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new member organization record and assigns initial membership tier."))
+
+  (action :can-chamber-association-compliance/publish-chamber-rule-revision
+    (:target :can-chamber-association-compliance/RuleRevision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a new revision against an existing chamber rule with board approval status."))
+
+  (action :can-chamber-association-compliance/log-compliance-event
+    (:target :can-chamber-association-compliance/ComplianceEvent)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a compliance or non-compliance event linked to a member and rule."))
+
+  (action :can-chamber-association-compliance/initiate-enforcement-action
+    (:target :can-chamber-association-compliance/EnforcementAction)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Opens an enforcement action against a member organization based on a compliance event."))
+
+  (action :can-chamber-association-compliance/resolve-compliance-event
+    (:target :can-chamber-association-compliance/ComplianceEvent)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a compliance event as resolved after remediation or enforcement completion."))
+
+)
