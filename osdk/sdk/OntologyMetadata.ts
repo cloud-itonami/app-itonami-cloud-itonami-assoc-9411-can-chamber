@@ -1,5 +1,5 @@
 export type $ExpectedClientVersion = '2.96.0';
-export const $osdkMetadata = { extraUserAgent: '@itonami/can-chamber-association-compliance-osdk/1' };
+export const $osdkMetadata = { extraUserAgent: '@itonami/assoc-9411-can-chamber-osdk/1' };
 
 export const $ontologyRid = 'ri.ontology.main.ontology.cloud-itonami-app-itonami-cloud-itonami-assoc-94-v1';
 /**
